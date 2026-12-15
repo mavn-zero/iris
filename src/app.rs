@@ -38,6 +38,9 @@ use crate::{
     gl::{DrawParams, GlRenderer},
 };
 
+// Visual speed inside the lens while Ctrl is held (0.15 = ~17 mouse px per source px at 2.5x).
+const CTRL_PRECISION: f32 = 0.15;
+
 #[derive(Clone, Copy)]
 pub struct Config {
     pub zoom: f32,
@@ -126,11 +129,12 @@ pub struct Iris {
 
     cursor: [f32; 2],
     lens_pos: [f32; 2],
+    ctrl_offset: [f32; 2],
     smooth_vel: [f32; 2],
     pinned: bool,
     dragging: bool,
-    drag_offset: [f32; 2],
     shift_held: bool,
+    ctrl_held: bool,
 
     pinch_start_zoom: f32,
     pinch_start_radius: f32,
@@ -188,11 +192,12 @@ impl Iris {
             last_motion: now,
             cursor: [0.0, 0.0],
             lens_pos: [0.0, 0.0],
+            ctrl_offset: [0.0, 0.0],
             smooth_vel: [0.0, 0.0],
             pinned: false,
             dragging: false,
-            drag_offset: [0.0, 0.0],
             shift_held: false,
+            ctrl_held: false,
             pinch_start_zoom: cfg.zoom,
             pinch_start_radius: cfg.radius,
             pinch_resize_mode: false,
@@ -230,11 +235,22 @@ impl Iris {
         }
     }
 
+    fn ctrl_scale(&self) -> f32 {
+        CTRL_PRECISION / self.zoom.max(1.0)
+    }
+
+    fn clamp_lens_pos(&self, pos: [f32; 2]) -> [f32; 2] {
+        let max_x = (self.width as f32 - 1.0).max(0.0);
+        let max_y = (self.height as f32 - 1.0).max(0.0);
+        [pos[0].clamp(0.0, max_x), pos[1].clamp(0.0, max_y)]
+    }
+
     fn toggle_pin(&mut self) {
         self.pinned = !self.pinned;
         self.dragging = false;
         if !self.pinned {
             self.lens_pos = self.cursor;
+            self.ctrl_offset = [0.0, 0.0];
         }
         self.request_draw();
     }
@@ -654,6 +670,7 @@ impl KeyboardHandler for Iris {
         _: u32,
     ) {
         self.shift_held = modifiers.shift;
+        self.ctrl_held = modifiers.ctrl;
     }
 }
 
@@ -679,6 +696,7 @@ impl PointerHandler for Iris {
                     self.cursor = pos;
                     if !self.pinned {
                         self.lens_pos = pos;
+                        self.ctrl_offset = [0.0, 0.0];
                         self.last_motion = Instant::now();
                     }
                     if self.phase == Phase::WaitingForCursor {
@@ -688,12 +706,46 @@ impl PointerHandler for Iris {
                 }
                 PointerEventKind::Motion { .. } => {
                     let pos = [ev.position.0 as f32, ev.position.1 as f32];
+                    let dx = pos[0] - self.cursor[0];
+                    let dy = pos[1] - self.cursor[1];
                     self.cursor = pos;
+
                     if !self.pinned {
-                        self.record_lens_move(pos);
+                        let new_lens = if self.ctrl_held {
+                            let scale = self.ctrl_scale();
+                            let next = self.clamp_lens_pos([
+                                self.lens_pos[0] + dx * scale,
+                                self.lens_pos[1] + dy * scale,
+                            ]);
+                            self.ctrl_offset = [next[0] - pos[0], next[1] - pos[1]];
+                            next
+                        } else {
+                            if self.ctrl_offset[0] != 0.0 || self.ctrl_offset[1] != 0.0 {
+                                let dist = dx.hypot(dy);
+                                let decay = (-dist / 45.0).exp();
+                                self.ctrl_offset[0] *= decay;
+                                self.ctrl_offset[1] *= decay;
+                                if self.ctrl_offset[0].hypot(self.ctrl_offset[1]) < 0.25 {
+                                    self.ctrl_offset = [0.0, 0.0];
+                                }
+                            }
+                            self.clamp_lens_pos([
+                                pos[0] + self.ctrl_offset[0],
+                                pos[1] + self.ctrl_offset[1],
+                            ])
+                        };
+                        self.record_lens_move(new_lens);
                         changed = true;
                     } else if self.dragging {
-                        let new_lens = [pos[0] + self.drag_offset[0], pos[1] + self.drag_offset[1]];
+                        let scale = if self.ctrl_held {
+                            self.ctrl_scale()
+                        } else {
+                            1.0
+                        };
+                        let new_lens = self.clamp_lens_pos([
+                            self.lens_pos[0] + dx * scale,
+                            self.lens_pos[1] + dy * scale,
+                        ]);
                         self.record_lens_move(new_lens);
                         changed = true;
                     }
@@ -701,10 +753,6 @@ impl PointerHandler for Iris {
                 PointerEventKind::Press { button, .. } if button == BTN_LEFT => {
                     if self.pinned {
                         self.dragging = true;
-                        self.drag_offset = [
-                            self.lens_pos[0] - self.cursor[0],
-                            self.lens_pos[1] - self.cursor[1],
-                        ];
                     } else if self.default_cfg.pick {
                         self.pick_color();
                     }

@@ -26,7 +26,7 @@ iris --copy    # pick a color and copy it to the clipboard
 - **Zero idle cost.** Redraws only while something is animating; the process sleeps completely when the lens is still.
 - **Crisp optics.** 5-tap Catmull-Rom bicubic filtering plus contrast-adaptive sharpening, a convex glass bevel with edge dispersion, and a velocity-reactive stretch. Flat mode is one key away.
 - **Spring physics.** The lens spawns from the cursor and collapses back into it with a damped spring.
-- **A picker that shows its aim.** A reticle scaled to the current zoom shows which pixel you're about to pick. `--pick` prints `#RRGGBB` to stdout, and `--copy` also copies it with `wl-copy`.
+- **A picker that shows its aim.** A zoom-scaled reticle pinpoints the target pixel while the lens rim updates live with the color underneath (framed by a contrast-adaptive hairline), and holding `Ctrl` slows pointer motion proportionally to the zoom level. `--pick` prints `#RRGGBB` to stdout, and `--copy` also copies it with `wl-copy`.
 - **Unix-friendly.** No config files, nothing written to disk, errors on stderr, meaningful exit codes, and a single-instance toggle over a Unix socket. The clipboard is only touched when you ask.
 
 ## Requirements
@@ -68,7 +68,7 @@ environment.systemPackages = [
 Requires Rust 1.85 or newer.
 
 ```sh
-git clone https://github.com/mavn-zero/iris
+git clone [https://github.com/mavn-zero/iris](https://github.com/mavn-zero/iris)
 cd iris
 cargo build --release
 install -Dm755 target/release/iris ~/.local/bin/iris
@@ -133,6 +133,7 @@ Both `--zoom 3` and `--zoom=3` work. Out-of-range values are rejected with an er
 | --- | --- |
 | Scroll / Pinch / `+` / `-` | Zoom (`1.2x` to `8.0x`) |
 | `Shift` + Scroll / Pinch | Resize the lens (`80` to `460` px) |
+| `Ctrl` + Move | Precision mode (zoom-scaled fine cursor movement) |
 | `P` / Middle-click | Pin or unpin the lens (left-drag moves it while pinned) |
 | `G` | Toggle glass bevel / flat optics |
 | `0` | Reset zoom and radius |
@@ -173,7 +174,7 @@ If `wl-copy` can't be started, iris prints `iris: failed to run wl-copy: <reason
 
 1. **Single instance.** iris binds `$XDG_RUNTIME_DIR/iris.sock` (mode `0600`). A second invocation pokes the socket to close the running instance and exits.
 2. **Overlay and capture.** It maps a fullscreen `wlr-layer-shell` overlay with exclusive keyboard focus, waits for the pointer, hides the cursor, and captures one frame (8-bit or 10-bit) into shared memory. The frame is uploaded as a GLES 3.0 texture, lives in memory only, and is discarded on exit.
-3. **Render.** One fragment shader draws the dimmed backdrop, the bicubic and sharpened magnified image, the glass rim, the drop shadow, and the pick reticle.
+3. **Render.** One fragment shader draws the dimmed backdrop, the bicubic and sharpened magnified image, the glass rim (or live color-reactive rim in pick mode), the drop shadow, and the pick reticle.
 4. **On-demand frames.** `wl_surface.frame` callbacks are scheduled only while a spring or the lens velocity is still settling.
 
 | Path | Responsibility |

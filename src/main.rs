@@ -116,6 +116,7 @@ fn parse_args() -> Result<Option<Config>, String> {
                      CONTROLS:\n  \
                      Scroll / Pinch / +/-     Zoom\n  \
                      Shift + Scroll / Pinch   Resize lens\n  \
+                     Ctrl + Move              Precision mode (zoom-scaled fine movement)
                      Left-click / C           Pick color (with --pick)\n  \
                      P / Middle-click         Pin lens (left-drag to move)\n  \
                      G                        Toggle glass bevel / flat mode\n  \
