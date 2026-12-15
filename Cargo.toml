@@ -1,0 +1,25 @@
+[package]
+name = "iris"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Circular freeze-frame GPU magnifier and color picker for Wayland"
+license = "MIT"
+repository = "https://github.com/mavn-zero/iris"
+
+[dependencies]
+smithay-client-toolkit = { version = "0.21.1", default-features = false, features = ["calloop", "xkbcommon"] }
+wayland-client = "0.31.15"
+wayland-egl = "0.32.11"
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+calloop = "0.14"
+calloop-wayland-source = "0.4.1"
+khronos-egl = { version = "6.0.0", features = ["dynamic"] }
+glow = "0.18.0"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = 3

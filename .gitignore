@@ -1,0 +1,9 @@
+/target
+/result
+.direnv
+/result-*
+
+.direnv/
+result
+result
+result
