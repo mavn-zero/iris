@@ -766,11 +766,18 @@ impl PointerHandler for Iris {
                 PointerEventKind::Press { button, .. } if button == BTN_MIDDLE => {
                     self.toggle_pin();
                 }
-                PointerEventKind::Axis { vertical, .. } => {
-                    let step = if vertical.discrete != 0 {
-                        -vertical.discrete as f32
+                PointerEventKind::Axis {
+                    vertical, source, ..
+                } => {
+                    let raw = if vertical.discrete != 0 {
+                        vertical.discrete as f32
                     } else {
-                        -vertical.absolute as f32 / 15.0
+                        vertical.absolute as f32 / 15.0
+                    };
+                    let step = if matches!(source, Some(wl_pointer::AxisSource::Wheel)) {
+                        raw
+                    } else {
+                        -raw
                     };
                     if self.shift_held {
                         self.target_radius = (self.target_radius + step * 18.0).clamp(80.0, 460.0);
